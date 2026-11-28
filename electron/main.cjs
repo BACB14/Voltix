@@ -11,7 +11,6 @@ function createWindow() {
         minWidth: 800,
         minHeight: 600,
         title: 'Voltix',
-        icon: path.join(__dirname, '..', 'public', 'assets', 'logo.png'),
         backgroundColor: '#070710',
         autoHideMenuBar: true,
         webPreferences: {
