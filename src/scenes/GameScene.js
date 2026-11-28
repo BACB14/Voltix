@@ -35,7 +35,7 @@ export class GameScene extends Phaser.Scene {
         this._drawCyberGrid();
         this._spawnAmbientSparks();
 
-        // Plataformas
+        // Plataformas sólidas (no se pueden traspasar desde abajo)
         this.platforms = this.physics.add.staticGroup();
         level.platforms.forEach(p => {
             const plat = this.platforms.create(p.x, p.y, 'ground');
@@ -61,12 +61,33 @@ export class GameScene extends Phaser.Scene {
             });
         });
 
-        // Pinchos
+        // Pinchos eléctricos retráctiles (aparecen y desaparecen por ciclos)
         this.spikes = this.physics.add.staticGroup();
-        level.spikes.forEach(s => {
+        level.spikes.forEach((s, idx) => {
             const spike = this.spikes.create(s.x, s.y, 'spike');
             spike.body.setSize(20, 16);
             spike.body.setOffset(4, 6);
+
+            let active = true;
+            const delayOffset = (idx % 2) * 900;
+            this.time.delayedCall(delayOffset, () => {
+                this.time.addEvent({
+                    delay: 1800,
+                    loop: true,
+                    callback: () => {
+                        if (this.gameState !== 'playing') return;
+                        active = !active;
+                        spike.body.enable = active;
+                        this.tweens.add({
+                            targets: spike,
+                            alpha: active ? 1 : 0.18,
+                            scaleY: active ? 1 : 0.25,
+                            duration: 180,
+                            ease: 'Sine.easeInOut'
+                        });
+                    }
+                });
+            });
         });
 
         // Meta (Portal) - empieza bloqueado hasta juntar la energía requerida
@@ -83,7 +104,7 @@ export class GameScene extends Phaser.Scene {
             repeat: -1,
             ease: 'Sine.easeInOut'
         });
-        this.goalLabel = this.add.text(level.goal.x, level.goal.y - 36, 'SIN VOLTAJE', {
+        this.goalLabel = this.add.text(level.goal.x, level.goal.y - 30, 'SIN VOLTAJE', {
             fontSize: '12px',
             fontFamily: 'monospace',
             fontStyle: 'bold',

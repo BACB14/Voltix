@@ -25,6 +25,7 @@
         "AppImage"
       ],
       "category": "Game",
+      "icon": "public/assets/logo.png",
       "executableArgs": [
         "--no-sandbox"
       ]

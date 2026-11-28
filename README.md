@@ -1,5 +1,9 @@
 # ⚡ VOLTIX (Demo v1.0)
 
+<p align="center">
+  <img src="public/assets/logo.png" alt="Voltix Logo" width="260" />
+</p>
+
 Plataformero 2D de acción y alto voltaje desarrollado con **Phaser 3**, **Vite** y **Electron** para **Linux**.
 
 Controlá a **Voltix**, recolectá las células de voltaje en 4 sectores de prueba y activá el portal de salida esquivando pilones Tesla, drones de seguridad, centinelas y cazadores.
