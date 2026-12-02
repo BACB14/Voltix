@@ -15,13 +15,17 @@ export class GameScene extends Phaser.Scene {
     init(data) {
         this.levelIndex = data.levelIndex ?? 0;
         this.totalScore = data.totalScore ?? 0;
+        this.levelStartScore = this.totalScore;
         this.lives = data.lives ?? 3;
         this.elapsedTime = data.elapsedTime ?? 0;
         this.levelScore = 0;
+        this.combo = 1;
+        this.comboTimer = 0;
         this.gameState = 'playing'; // 'playing' | 'paused' | 'transition' | 'gameover' | 'victory'
         this.drones = [];
         this.sentinels = [];
         this.hunters = [];
+        this.movingPlatforms = [];
     }
 
     create() {
@@ -42,6 +46,30 @@ export class GameScene extends Phaser.Scene {
             if (p.scaleX && p.scaleX !== 1) {
                 plat.setScale(p.scaleX, 1).refreshBody();
             }
+        });
+
+        // Plataformas móviles
+        (level.movingPlatforms || []).forEach(mp => {
+            const plat = this.physics.add.sprite(mp.x, mp.y, 'ground');
+            if (mp.scaleX && mp.scaleX !== 1) {
+                plat.setScale(mp.scaleX, 1);
+            }
+            plat.setImmovable(true);
+            plat.body.allowGravity = false;
+            plat.axis = mp.axis ?? 'x';
+            plat.minPosition = plat.axis === 'y' ? mp.minY : mp.minX;
+            plat.maxPosition = plat.axis === 'y' ? mp.maxY : mp.maxX;
+            plat.moveSpeed = mp.speed;
+            if (plat.axis === 'y') plat.setVelocityY(mp.speed);
+            else plat.setVelocityX(mp.speed);
+            this.movingPlatforms.push(plat);
+        });
+
+        // Pads de salto eléctricos
+        this.jumpPads = this.physics.add.staticGroup();
+        (level.jumpPads || []).forEach(jp => {
+            const pad = this.jumpPads.create(jp.x, jp.y, 'jumpPad');
+            pad.boost = jp.boost || -640;
         });
 
         // Baterías
@@ -131,6 +159,10 @@ export class GameScene extends Phaser.Scene {
 
         // Colisiones
         this.physics.add.collider(this.player, this.platforms);
+        this.movingPlatforms.forEach(plat => {
+            this.physics.add.collider(this.player, plat);
+        });
+        this.physics.add.overlap(this.player, this.jumpPads, (p, pad) => this._useJumpPad(pad));
         this.physics.add.collider(this.player, this.spikes, () => this._handleHazardHit());
         [...this.drones, ...this.sentinels, ...this.hunters].forEach(enemy => {
             this.physics.add.overlap(this.player, enemy, () => this._handleHazardHit());
@@ -150,15 +182,16 @@ export class GameScene extends Phaser.Scene {
             if (this.gameState === 'playing') {
                 this.scene.restart({
                     levelIndex: this.levelIndex,
-                    totalScore: this.totalScore - this.levelScore,
+                    totalScore: this.levelStartScore,
                     lives: this.lives,
                     elapsedTime: this.elapsedTime
                 });
             }
         });
 
-        // HUD
+        // HUD y música de fondo
         this._createHUD(level);
+        sfx.startMusic();
     }
 
     update(time, delta) {
@@ -168,10 +201,28 @@ export class GameScene extends Phaser.Scene {
         this.elapsedTime += dt / 1000;
         this.timerText.setText(`${this.elapsedTime.toFixed(1)}s`);
 
+        if (this.comboTimer > 0) {
+            this.comboTimer = Math.max(0, this.comboTimer - delta);
+            if (this.comboTimer === 0 && this.combo > 1) {
+                this.combo = 1;
+                this.comboText.setText('');
+            }
+        }
+
         this.player.updateControls(this.cursors, this.dashKey, dt);
         this.drones.forEach(d => d.update());
         this.sentinels.forEach(s => s.update());
         this.hunters.forEach(h => h.update(this.player));
+        this.movingPlatforms.forEach(plat => {
+            const position = plat[plat.axis];
+            if (position >= plat.maxPosition) {
+                if (plat.axis === 'y') plat.setVelocityY(-plat.moveSpeed);
+                else plat.setVelocityX(-plat.moveSpeed);
+            } else if (position <= plat.minPosition) {
+                if (plat.axis === 'y') plat.setVelocityY(plat.moveSpeed);
+                else plat.setVelocityX(plat.moveSpeed);
+            }
+        });
 
         const pct = this.player.getDashCooldownPercent();
         this.dashBar.width = 110 * (1 - pct);
@@ -233,6 +284,13 @@ export class GameScene extends Phaser.Scene {
             fontSize: '16px',
             fontFamily: 'monospace',
             color: '#facc15'
+        });
+
+        this.comboText = this.add.text(195, 30, '', {
+            fontSize: '13px',
+            fontFamily: 'monospace',
+            fontStyle: 'bold',
+            color: '#00ff99'
         });
 
         // Barra de Dash
@@ -327,12 +385,59 @@ export class GameScene extends Phaser.Scene {
         );
     }
 
+    _useJumpPad(pad) {
+        const body = this.player.body;
+        if (body.velocity.y < 0 || body.prev.y + body.height > pad.body.top + 4) return;
+        this.player.setVelocityY(pad.boost);
+        this.player.jumpsRemaining = 1;
+        this.player.coyoteTime = 0;
+        sfx.jumpPad();
+
+        const fx = this.add.particles(pad.x, pad.y - 6, 'particle', {
+            speedX: { min: -80, max: 80 },
+            speedY: { min: -120, max: -30 },
+            scale: { start: 0.8, end: 0 },
+            tint: [0xfacc15, 0x00f0ff],
+            lifespan: 260,
+            quantity: 10,
+            emitting: false
+        });
+        fx.explode(10);
+        this.time.delayedCall(300, () => fx.destroy());
+    }
+
     _collectBattery(bat) {
         bat.disableBody(true, true);
         sfx.collect();
 
+        if (this.comboTimer > 0) {
+            this.combo = Math.min(5, this.combo + 1);
+        } else {
+            this.combo = 1;
+        }
+        this.comboTimer = 3500;
+
         this.levelScore += 10;
-        this.totalScore += 10;
+        this.totalScore += 10 * this.combo;
+
+        if (this.combo > 1) {
+            this.comboText.setText(`x${this.combo}!`);
+            const pop = this.add.text(bat.x, bat.y - 16, `COMBO x${this.combo}!`, {
+                fontSize: '13px',
+                fontFamily: 'monospace',
+                fontStyle: 'bold',
+                color: '#facc15'
+            }).setOrigin(0.5);
+            this.tweens.add({
+                targets: pop,
+                y: pop.y - 24,
+                alpha: 0,
+                duration: 650,
+                onComplete: () => pop.destroy()
+            });
+        } else {
+            this.comboText.setText('');
+        }
 
         const level = LEVELS[this.levelIndex];
         this.scoreText.setText(`Voltios: ${this.levelScore} / ${level.requiredEnergy}`);
@@ -369,6 +474,10 @@ export class GameScene extends Phaser.Scene {
 
     _handleHazardHit() {
         if (this.gameState !== 'playing' || this.player.isInvulnerable) return;
+
+        this.combo = 1;
+        this.comboTimer = 0;
+        this.comboText.setText('');
 
         sfx.hit();
         this.cameras.main.shake(180, 0.012);
@@ -482,6 +591,7 @@ export class GameScene extends Phaser.Scene {
     _showGameOver() {
         this.gameState = 'gameover';
         this.physics.pause();
+        sfx.stopMusic();
         sfx.gameOver();
 
         this.add.rectangle(400, 300, 800, 600, 0x000000, 0.82);
@@ -514,6 +624,7 @@ export class GameScene extends Phaser.Scene {
 
     _showVictory() {
         this.gameState = 'victory';
+        sfx.stopMusic();
 
         // Guardar récords
         const prevScore = Number(localStorage.getItem('sistema_escapado_best_score') || 0);

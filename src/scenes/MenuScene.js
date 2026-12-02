@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { generateGameTextures } from '../graphics/Textures.js';
 import { LEVELS } from '../levels/levels.js';
+import { sfx } from '../audio/SoundFX.js';
 
 export class MenuScene extends Phaser.Scene {
     constructor() {
@@ -21,6 +22,10 @@ export class MenuScene extends Phaser.Scene {
 
     create() {
         generateGameTextures(this);
+        sfx.startMusic();
+        // Los navegadores pueden bloquear audio hasta la primera interacción.
+        this.input.once('pointerdown', () => sfx.startMusic());
+        this.input.keyboard.once('keydown', () => sfx.startMusic());
 
         this.cameras.main.setBackgroundColor('#090d1a');
         if (this.textures.exists('bg')) {

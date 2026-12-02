@@ -67,6 +67,9 @@ export const LEVELS = [
         ],
         sentinels: [
             { x: 520, y: 250, minY: 180, maxY: 360, speed: 100 }
+        ],
+        jumpPads: [
+            { x: 630, y: 446, boost: -640 }
         ]
     },
     {
@@ -108,6 +111,12 @@ export const LEVELS = [
         ],
         hunters: [
             { x: 415, y: 207, minX: 355, maxX: 475, speed: 115 }
+        ],
+        movingPlatforms: [
+            { x: 400, y: 325, minX: 310, maxX: 490, speed: 85, scaleX: 1.0 }
+        ],
+        jumpPads: [
+            { x: 140, y: 466, boost: -650 }
         ]
     },
     {
@@ -150,6 +159,12 @@ export const LEVELS = [
         ],
         hunters: [
             { x: 425, y: 257, minX: 365, maxX: 485, speed: 120 }
+        ],
+        movingPlatforms: [
+            { x: 280, y: 375, axis: 'y', minY: 345, maxY: 405, speed: 65, scaleX: 1.0 }
+        ],
+        jumpPads: [
+            { x: 640, y: 461, boost: -650 }
         ]
     }
 ];

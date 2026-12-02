@@ -135,5 +135,15 @@ export function generateGameTextures(scene) {
     g.fillCircle(16, 17, 4);
     g.generateTexture('hunter', 32, 28);
 
+    // 10. JumpPad (44x14) - Pad de salto eléctrico
+    g.clear();
+    g.fillStyle(0x1e293b, 1);
+    g.fillRoundedRect(2, 6, 40, 8, 3);
+    g.fillStyle(0xfacc15, 1);
+    g.fillRoundedRect(6, 1, 32, 6, 3);
+    g.lineStyle(1, 0x00f0ff, 1);
+    g.strokeRoundedRect(6, 1, 32, 6, 3);
+    g.generateTexture('jumpPad', 44, 14);
+
     g.destroy();
 }

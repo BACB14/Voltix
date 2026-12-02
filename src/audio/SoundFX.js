@@ -6,6 +6,8 @@ class SoundFX {
     constructor() {
         this.ctx = null;
         this.muted = false;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
     }
 
     _ensureContext() {
@@ -24,7 +26,43 @@ class SoundFX {
 
     toggleMute() {
         this.muted = !this.muted;
+        if (this.muted) {
+            this.stopMusic();
+        } else {
+            this.startMusic();
+        }
         return this.muted;
+    }
+
+    startMusic() {
+        if (this.muted) return;
+        const ctx = this._ensureContext();
+        if (!ctx || this.bgmTimer) return;
+
+        // Línea de bajo synthwave en La menor (A1, A1, F1, G1)
+        const bassNotes = [110, 110, 110, 110, 87.31, 87.31, 98, 98];
+        const arpNotes = [440, 523.25, 659.25, 523.25, 349.23, 440, 523.25, 392];
+
+        this.bgmTimer = setInterval(() => {
+            if (this.muted) return;
+            const step = this.bgmStep % bassNotes.length;
+            this._playTone({ freqStart: bassNotes[step], freqEnd: bassNotes[step], duration: 0.16, type: 'triangle', gain: 0.04 });
+            if (this.bgmStep % 2 === 0) {
+                this._playTone({ freqStart: arpNotes[step], freqEnd: arpNotes[step], duration: 0.1, type: 'sine', gain: 0.025 });
+            }
+            this.bgmStep++;
+        }, 220);
+    }
+
+    stopMusic() {
+        if (this.bgmTimer) {
+            clearInterval(this.bgmTimer);
+            this.bgmTimer = null;
+        }
+    }
+
+    jumpPad() {
+        this._playTone({ freqStart: 280, freqEnd: 880, duration: 0.2, type: 'sine', gain: 0.14 });
     }
 
     _playTone({ freqStart, freqEnd, duration, type = 'square', gain = 0.12 }) {
