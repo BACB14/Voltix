@@ -545,7 +545,11 @@ export class GameScene extends Phaser.Scene {
                 });
             });
         } else {
-            this._showVictory();
+            this.scene.start('BossScene', {
+                totalScore: this.totalScore,
+                lives: this.lives,
+                elapsedTime: this.elapsedTime
+            });
         }
     }
 

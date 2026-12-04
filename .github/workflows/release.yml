@@ -18,7 +18,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run build:linux
+      - run: npm run build:linux -- --publish never
       - name: Publicar AppImage en GitHub Releases
         uses: softprops/action-gh-release@v2
         with:

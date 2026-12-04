@@ -1,0 +1,32 @@
+name: Validar juego y AppImage
+
+on:
+  push:
+    branches: [test, demo]
+  pull_request:
+    branches: [test, demo]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Compilar juego y empaquetar AppImage
+        run: npm run build:linux -- --publish never
+      - name: Verificar AppImage
+        run: test -s release/Voltix-1.0.0.AppImage
+      - name: Guardar AppImage de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: voltix-linux-appimage
+          path: release/*.AppImage
+          if-no-files-found: error
