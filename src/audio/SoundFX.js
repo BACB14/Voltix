@@ -1,3 +1,5 @@
+import { readNumber, saveNumber } from '../ui/preferences.js';
+
 /**
  * Generador de efectos de sonido procedurales con Web Audio API.
  * No requiere archivos externos y respeta el estado de silencio (mute).
@@ -5,9 +7,11 @@
 class SoundFX {
     constructor() {
         this.ctx = null;
-        this.muted = false;
+        this.muted = Boolean(readNumber('muted'));
         this.bgmTimer = null;
         this.bgmStep = 0;
+        this.musicRequested = false;
+        this.musicVolume = readNumber('volume', 0.6);
     }
 
     _ensureContext() {
@@ -26,15 +30,17 @@ class SoundFX {
 
     toggleMute() {
         this.muted = !this.muted;
+        saveNumber('muted', Number(this.muted));
         if (this.muted) {
-            this.stopMusic();
-        } else {
+            this._stopMusicTimer();
+        } else if (this.musicRequested) {
             this.startMusic();
         }
         return this.muted;
     }
 
     startMusic() {
+        this.musicRequested = true;
         if (this.muted) return;
         const ctx = this._ensureContext();
         if (!ctx || this.bgmTimer) return;
@@ -46,15 +52,20 @@ class SoundFX {
         this.bgmTimer = setInterval(() => {
             if (this.muted) return;
             const step = this.bgmStep % bassNotes.length;
-            this._playTone({ freqStart: bassNotes[step], freqEnd: bassNotes[step], duration: 0.16, type: 'triangle', gain: 0.04 });
+            this._playTone({ freqStart: bassNotes[step], freqEnd: bassNotes[step], duration: 0.16, type: 'triangle', gain: 0.04 * this.musicVolume });
             if (this.bgmStep % 2 === 0) {
-                this._playTone({ freqStart: arpNotes[step], freqEnd: arpNotes[step], duration: 0.1, type: 'sine', gain: 0.025 });
+                this._playTone({ freqStart: arpNotes[step], freqEnd: arpNotes[step], duration: 0.1, type: 'sine', gain: 0.025 * this.musicVolume });
             }
             this.bgmStep++;
         }, 220);
     }
 
     stopMusic() {
+        this.musicRequested = false;
+        this._stopMusicTimer();
+    }
+
+    _stopMusicTimer() {
         if (this.bgmTimer) {
             clearInterval(this.bgmTimer);
             this.bgmTimer = null;
@@ -65,9 +76,15 @@ class SoundFX {
         this._playTone({ freqStart: 280, freqEnd: 880, duration: 0.2, type: 'sine', gain: 0.14 });
     }
 
+    adjustMusicVolume(change) {
+        this.musicVolume = Math.round(Math.max(0, Math.min(1, this.musicVolume + change)) * 10) / 10;
+        saveNumber('volume', this.musicVolume);
+        return this.musicVolume;
+    }
+
     _playTone({ freqStart, freqEnd, duration, type = 'square', gain = 0.12 }) {
         const ctx = this._ensureContext();
-        if (!ctx) return;
+        if (!ctx || gain <= 0) return;
 
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();

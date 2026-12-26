@@ -1,0 +1,131 @@
+.intro-comic {
+    position:fixed;
+    inset:0;
+    z-index:10;
+    background:radial-gradient(ellipse at center,#11344d,#020813 80%);
+    display:grid;
+    grid-template-rows: 7.5vh 85vh 7.5vh;
+    place-items:center;
+    font:var(--display);
+    font-size:clamp(12px, min(2vw, 2.4vh), 23px);
+}
+.intro-comic header, .intro-comic footer {
+    width:min(96vw, 164vh);
+    display:flex;
+    align-items:center;
+    gap:1.3em;
+    height:100%;
+}
+.intro-comic button, .intro-comic header span {
+    display:flex;
+    align-items:center;
+    gap:.42em;
+    padding:0 .3em;
+    height:100%;
+}
+.intro-comic header span {
+    margin-right:auto;
+    text-transform:uppercase;
+    color:var(--yellow);
+    letter-spacing:.11em;
+}
+.intro-comic button:disabled {color:#506176;}
+.intro-comic button:enabled:hover {color:var(--cyan);}
+.comic-pause {min-width:7.3em;}
+.comic-next {color:var(--yellow);text-transform:uppercase;}
+.comic-progress {flex:1; display:flex; gap:4px; transform:skew(-16deg);}
+.comic-progress i {
+    flex:1;
+    height:.35em;
+    background:linear-gradient(to right,var(--cyan) var(--fill),#2e465b var(--fill));
+}
+@media (max-width:550px) {
+    .intro-comic footer {gap:.5em;}
+    .comic-progress {gap:2px;}
+    .intro-comic kbd {display:none;}
+}
+.comic-stage {
+    width:min(98vw, calc(8500vh / var(--height)));
+    aspect-ratio:100 / var(--height);
+    container-type:inline-size;
+    outline:none;
+    box-shadow:0 0 3vw #000b;
+}
+.intro-comic main, .intro-comic section {
+    position: relative;
+    height: 100%;
+    overflow: hidden;
+    cursor: pointer;
+    background: #fff0d3;
+}
+.intro-comic main { border: .4cqw solid #080c14; }
+.intro-comic article, .intro-comic article div {
+    position: absolute;
+    inset: 0;
+    background: #070b12;
+    clip-path: var(--cut);
+}
+.intro-comic article div {
+    inset: .4cqw;
+    background: var(--art) center var(--focus, 50%) / cover;
+}
+.intro-comic .p0 { right: 50%; --focus: 26%; --cut: polygon(0 0,100% 0,88% 100%,0 100%); }
+.intro-comic .p1 { left: 44.5%; --cut: polygon(11% 0,100% 0,100% 100%,0 100%); }
+.intro-comic .p1 div { background-position: 78% 27%; background-size: 175% auto; }
+.intro-comic .p2 { --focus: 26%; --cut: polygon(0 5%,100% 0,100% 96%,0 100%); }
+.intro-comic .p3 { right: 57%; --focus: 25%; --cut: polygon(0 0,100% 0,90% 100%,0 100%); }
+.intro-comic .p4 { left: 39%; --focus: 12%; --cut: polygon(7% 0,100% 0,100% 100%,0 100%); }
+.intro-comic .p5 { --focus: 38%; --cut: polygon(0 0,100% 3%,100% 100%,0 97%); }
+.intro-comic .p7 { --focus: 54%; --cut: polygon(0 0,100% 4%,100% 100%,0 100%); }
+.intro-comic em, .intro-comic strong, .intro-comic b {
+    position: absolute;
+    color: #090e18;
+    font: italic 900 2.5cqw/1.08 Arial, sans-serif;
+    text-transform: uppercase;
+    transform: rotate(-2deg);
+}
+.intro-comic em, .intro-comic strong {
+    top: 5%;
+    left: 3%;
+    padding: 1.4cqw 1.8cqw;
+    border: .45cqw solid;
+    background: #fff0ca;
+    box-shadow: .5cqw .5cqw #070b13;
+}
+.intro-comic .p0 em { font-size: 2.1cqw; }
+.intro-comic :is(.p1,.p7) em { inset: auto 4% 6% auto; }
+.intro-comic strong {
+    border-radius: 50%;
+    text-align: center;
+    background: #fffaf0;
+    padding: 1.7cqw 2.5cqw;
+}
+.intro-comic strong::after {
+    content: '';
+    position: absolute;
+    top: 93%;
+    left: 50%;
+    width: 3cqw;
+    height: 3cqw;
+    background: #fffaf0;
+    clip-path: polygon(0 0,100% 0,100% 100%);
+}
+.intro-comic .p2 b {
+    right: 4%;
+    top: 12%;
+    color: #ffe27c;
+    font-size: 8cqw;
+    transform: rotate(-12deg);
+    paint-order: stroke;
+    -webkit-text-stroke: 1.4cqw #080b12;
+}
+.intro-comic .p3 strong { left: 14%; }
+.intro-comic .p4 strong { left: 28%; }
+.intro-comic .p5 strong { left: 72%; top: 36%; }
+.intro-comic .p6 strong { left: 12%; top: 15%; }
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.reduced) .intro-comic section { animation: ink-in .28s ease-out; }
+}
+@keyframes ink-in {
+    from { opacity: .4; transform: translateX(calc(var(--direction) * 3%)); }
+}

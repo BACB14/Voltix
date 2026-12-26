@@ -6,46 +6,37 @@
 
 Plataformero 2D de acción y alto voltaje desarrollado con **Phaser 3**, **Vite** y **Electron** para **Linux**.
 
-Controlá a **Voltix**, recolectá las células de voltaje en 4 sectores de prueba y activá el portal de salida esquivando pilones Tesla, drones de seguridad, centinelas y cazadores.
+Despiertas en una cápsula sin recordar tu nombre. Dos científicos te llaman Voltix y quieren atraparte. Reúne energía para abrir los portales y escapa de la fábrica antes de que el Núcleo te alcance.
 
----
+![Portada de Voltix](public/assets/cover.webp)
 
-## 🎮 Vista previa
+## Cómo jugar
 
-![Escenario de Voltix](public/assets/bg.png)
+- **Iniciar fuga** abre el cómic, que avanza automáticamente. Recorre Laboratorio, Generadores, Conductos y Núcleo Central. El último tramo es un ascenso con puntos de control verdes. El Núcleo es invulnerable.
+- **Practicar sector** permite elegir entre los cuatro sectores y el ascenso. Cada intento es independiente. Los récords locales se guardan al terminar una campaña.
+- Cada célula suma **10 V**. Sigue el indicador amarillo hasta que se abra la salida verde. Recoge otra antes de 3,5 segundos para multiplicar tus puntos hasta ×5.
+- Los drones patrullan en horizontal, los centinelas en vertical y los cazadores aceleran al acercarte. Los pinchos avisan en ámbar antes de activarse. Las plataformas naranjas se mueven y los impulsores azules te lanzan hacia arriba.
+- **Controles y ajustes** permite cambiar el volumen de la música y reducir los efectos. El silencio y los ajustes se conservan localmente.
 
-| Personaje | Sprite Sheet (10 poses) |
-| :---: | :---: |
-| **Voltix** | ![Voltix Spritesheet](public/assets/player.png) |
-
----
-
-## ✨ Características (Modo Prueba — 4 Sectores)
-
-- **Movimiento 2D fluido**: correr, saltar, **salto doble**, *coyote time*, *jump buffer* y **dash eléctrico** con estela de partículas.
-- **4 sectores progresivos**: *Acceso*, *Núcleo*, *Escape Final* y *Núcleo Central*.
-- **3 tipos de enemigos**:
-  - **Drones**: patrulla horizontal.
-  - **Centinelas**: patrulla vertical.
-  - **Cazadores**: patrullan y aceleran hacia vos cuando te acercás.
-- **Audio procedural**: efectos de sonido generados con Web Audio API (sin archivos externos).
-- **Récords locales**: guarda tu mayor puntaje en voltios y mejor tiempo en `localStorage`.
-- **Empaquetado nativo para Linux**: genera un ejecutable `.AppImage` listo para abrir con doble clic.
-
----
+Consulta el [documento de diseño](docs/diseno-voltix.md) para ver la historia y los criterios de cada sector.
 
 ## 🕹️ Controles
 
 | Tecla | Acción |
 | :--- | :--- |
-| `←` / `→` | Moverse |
+| `Enter` | Confirmar o avanzar al siguiente sector |
+| `←` / `→` | Moverse o navegar por el cómic |
+| `P` / `Esc` en el cómic | Pausar la lectura / omitir |
 | `↑` o `Espacio` | Saltar / Salto doble |
 | `Shift` | Dash eléctrico |
 | `P` o `Esc` | Pausar / Reanudar |
 | `M` | Activar / Silenciar sonido |
-| `R` | Reiniciar sector |
+| `R` | Reiniciar el tramo o volver a jugar tras la victoria |
+| `Q` | Volver al menú desde pausa o al terminar |
 
 ---
+
+En pantallas táctiles aparecen botones de movimiento, dash y salto. La orientación horizontal deja más espacio para el escenario.
 
 ## 🚀 Instalación y ejecución en Linux
 
@@ -56,6 +47,9 @@ cd Voltix
 
 # Instalar dependencias
 npm install
+
+# Compilar y comprobar los recorridos del menú, cómic y práctica
+npm test
 
 # Ejecutar en ventana nativa (Electron)
 npm run electron
@@ -75,13 +69,14 @@ npm run dev
 
 ```text
 ├── electron/          # Proceso principal de Electron y hook AppImage
-├── public/assets/     # Fondo y spritesheet de Voltix
+├── public/assets/     # Portada, escenarios, tipografía, viñetas y sprites
 ├── src/
 │   ├── audio/         # Efectos de sonido procedurales (Web Audio API)
 │   ├── entities/      # Player, Drone, Sentinel, Hunter
 │   ├── graphics/      # Texturas procedurales neón/circuito
 │   ├── levels/        # Definición de los 4 sectores
-│   └── scenes/        # MenuScene y GameScene
+│   ├── ui/            # Interfaz, controles táctiles y preferencias
+│   └── scenes/        # Menú, cómic, sectores y escape final
 ├── index.html
 ├── package.json
 └── vite.config.js

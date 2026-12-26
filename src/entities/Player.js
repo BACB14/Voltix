@@ -1,3 +1,5 @@
+import { effects } from '../ui/preferences.js';
+import { glow } from '../graphics/Stage.js';
 import Phaser from 'phaser';
 import { sfx } from '../audio/SoundFX.js';
 
@@ -9,6 +11,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         scene.physics.add.existing(this);
 
         this.setCollideWorldBounds(true);
+        this.setDepth(4);
+        this.aura = glow(scene, x, y, 0x32dfff, 92, .32).setDepth(3);
         this.setBounce(0);
         this.body.setGravityY(320);
 
@@ -63,7 +67,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.wasOnGround = false;
     }
 
-    updateControls(cursors, dashKey, dt) {
+    updateControls(cursors, dashKey, dt, touch = {}) {
+        this.aura.setPosition(this.x, this.y);
+        const up = Phaser.Input.Keyboard.JustDown(cursors.up);
+        const jump = Phaser.Input.Keyboard.JustDown(cursors.space) || up;
+        const dash = Phaser.Input.Keyboard.JustDown(dashKey) || touch.dash;
         const onGround = this.body.blocked.down || this.body.touching.down;
 
         if (this.isDashing) {
@@ -71,14 +79,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 this.play('voltix_dash');
             }
         } else {
-            if (cursors.left.isDown) {
+            if (cursors.left.isDown || touch.left) {
                 this.setVelocityX(-this.moveSpeed);
                 this.flipX = true;
                 this.setAngle(-3);
                 if (onGround && this.hasCustomAnims && (!this.anims.isPlaying || this.anims.currentAnim?.key !== 'voltix_run')) {
                     this.play('voltix_run');
                 }
-            } else if (cursors.right.isDown) {
+            } else if (cursors.right.isDown || touch.right) {
                 this.setVelocityX(this.moveSpeed);
                 this.flipX = false;
                 this.setAngle(3);
@@ -113,7 +121,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
 
         // Jump buffer
-        if (Phaser.Input.Keyboard.JustDown(cursors.up) || Phaser.Input.Keyboard.JustDown(cursors.space)) {
+        if (jump || touch.jump) {
             this.jumpBufferTime = 110;
         } else {
             this.jumpBufferTime = Math.max(0, this.jumpBufferTime - dt);
@@ -135,7 +143,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             }
         }
 
-        if (Phaser.Input.Keyboard.JustDown(dashKey) && this.canDash) {
+        touch.jump = touch.dash = false;
+        if (dash && this.canDash) {
             this.dash();
         }
 
@@ -152,25 +161,18 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.setVelocityY(0);
         sfx.dash();
 
-        // Estela visual del dash
-        const particles = this.scene.add.particles(this.x, this.y, 'particle', {
-            speed: { min: 20, max: 80 },
-            scale: { start: 0.9, end: 0 },
-            alpha: { start: 0.8, end: 0 },
-            tint: 0x00f0ff,
-            lifespan: 220,
-            quantity: 8,
-            emitting: false
-        });
-        particles.explode(8);
-        this.scene.time.delayedCall(260, () => particles.destroy());
-
-        this.scene.tweens.add({
-            targets: this,
-            alpha: 0.5,
-            duration: 90,
-            yoyo: true
-        });
+        if (!effects.reduced) {
+            // La estela copia el fotograma, sin cambiar el tamaño ni el cuerpo de Voltix.
+            this.scene.time.addEvent({
+                delay: 30, repeat: 3,
+                callback: () => {
+                    const echo = this.scene.add.image(this.x, this.y, this.texture.key, this.frame.name)
+                        .setScale(this.scaleX, this.scaleY).setFlipX(this.flipX).setDepth(2)
+                        .setTintFill(0x50eaff).setAlpha(.55);
+                    this.scene.tweens.add({ targets: echo, alpha: 0, duration: 140, onComplete: () => echo.destroy() });
+                }
+            });
+        }
 
         this.scene.time.delayedCall(140, () => {
             this.isDashing = false;
@@ -181,7 +183,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.isInvulnerable = true;
         const blinkTween = this.scene.tweens.add({
             targets: this,
-            alpha: 0.3,
+            alpha: effects.reduced ? 0.7 : 0.36,
             duration: 100,
             yoyo: true,
             repeat: -1
@@ -202,19 +204,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    _squashAndStretch(multX, multY) {
-        if (this._squashTween) this._squashTween.stop();
-        this.setScale(this.baseScaleX * multX, this.baseScaleY * multY);
-        this._squashTween = this.scene.tweens.add({
-            targets: this,
-            scaleX: this.baseScaleX,
-            scaleY: this.baseScaleY,
-            duration: 140,
-            ease: 'Back.easeOut'
-        });
-    }
-
     _spawnDoubleJumpParticles() {
+        if (effects.reduced) return;
         const particles = this.scene.add.particles(this.x, this.y + 28, 'particle', {
             speedX: { min: -90, max: 90 },
             speedY: { min: 10, max: 60 },
@@ -230,6 +221,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     _spawnLandingParticles() {
+        if (effects.reduced) return;
         const particles = this.scene.add.particles(this.x, this.y + 30, 'particle', {
             speedX: { min: -60, max: 60 },
             speedY: { min: -30, max: -5 },

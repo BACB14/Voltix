@@ -4,12 +4,15 @@
  */
 export const LEVELS = [
     {
-        name: 'SECTOR 01: ACCESO',
+        name: 'SECTOR 01: LABORATORIO',
+        entryLine: 'Si me atrapan, vuelvo a la cápsula. Necesito 40 V para salir.',
+        clue: '¡Se activó el dron! ¿Y si hay más gente en esas cápsulas?',
+        exitLine: 'Doctor por altavoz — «Recupérenlo vivo. Necesitamos su memoria».',
         requiredEnergy: 40,
         playerSpawn: { x: 260, y: 520 },
         goal: { x: 140, y: 112 },
         platforms: [
-            { x: 400, y: 588, scaleX: 6.5 }, // Suelo principal
+            { x: 400, y: 588, floor: true }, // Suelo principal
             { x: 140, y: 475, scaleX: 1.35 },
             { x: 400, y: 410, scaleX: 1.75 },
             { x: 650, y: 345, scaleX: 1.35 },
@@ -28,20 +31,23 @@ export const LEVELS = [
             { x: 475, y: 386 }
         ],
         drones: [
-            { x: 395, y: 382, minX: 345, maxX: 450, speed: 125 }
+            { x: 420, y: 382, minX: 370, maxX: 445, speed: 95, dormant: true }
         ]
     },
     {
-        name: 'SECTOR 02: NÚCLEO',
+        name: 'SECTOR 02: GENERADORES',
+        entryLine: '¿Mi memoria? ¿Por eso no recuerdo mi nombre?',
+        clue: 'Ese centinela vigila el paso. Puedo cruzar cuando suba.',
+        exitLine: 'Doctor por altavoz — «¡Cierren los conductos que dan al exterior!»',
         requiredEnergy: 50,
         playerSpawn: { x: 240, y: 520 },
         goal: { x: 700, y: 112 },
         platforms: [
-            { x: 400, y: 588, scaleX: 6.5 },
+            { x: 400, y: 588, floor: true },
             { x: 120, y: 480, scaleX: 1.25 },
             { x: 350, y: 425, scaleX: 1.45 },
             { x: 630, y: 465, scaleX: 1.35 },
-            { x: 640, y: 325, scaleX: 1.35 },
+            { x: 640, y: 325, scaleX: 1.35, passThrough: true },
             { x: 380, y: 265, scaleX: 1.5 },
             { x: 150, y: 205, scaleX: 1.25 },
             { x: 420, y: 160, scaleX: 1.25 },
@@ -62,8 +68,7 @@ export const LEVELS = [
             { x: 680, y: 301 }
         ],
         drones: [
-            { x: 395, y: 232, minX: 345, maxX: 450, speed: 150 },
-            { x: 650, y: 432, minX: 615, maxX: 695, speed: 140 }
+            { x: 395, y: 232, minX: 345, maxX: 450, speed: 130 }
         ],
         sentinels: [
             { x: 520, y: 250, minY: 180, maxY: 360, speed: 100 }
@@ -73,16 +78,19 @@ export const LEVELS = [
         ]
     },
     {
-        name: 'SECTOR 03: ESCAPE FINAL',
+        name: 'SECTOR 03: CONDUCTOS',
+        entryLine: 'Los conductos llevan afuera. ¿Podré despistar al cazador?',
+        clue: 'Ese ruido… ¡Es el motor de la camioneta!',
+        exitLine: 'La salida está arriba. Tengo que pasar junto al núcleo.',
         requiredEnergy: 50,
         playerSpawn: { x: 400, y: 520 },
         goal: { x: 400, y: 98 },
         platforms: [
-            { x: 400, y: 588, scaleX: 6.5 },
+            { x: 400, y: 588, floor: true },
             { x: 140, y: 485, scaleX: 1.25 },
             { x: 660, y: 485, scaleX: 1.25 },
             { x: 400, y: 405, scaleX: 1.55 },
-            { x: 150, y: 325, scaleX: 1.35 },
+            { x: 150, y: 325, scaleX: 1.35, passThrough: true },
             { x: 650, y: 325, scaleX: 1.35 },
             { x: 400, y: 240, scaleX: 1.6 },
             { x: 160, y: 165, scaleX: 1.2 },
@@ -110,7 +118,7 @@ export const LEVELS = [
             { x: 270, y: 240, minY: 160, maxY: 330, speed: 105 }
         ],
         hunters: [
-            { x: 415, y: 207, minX: 355, maxX: 475, speed: 115 }
+            { x: 430, y: 207, minX: 380, maxX: 475, speed: 95 }
         ],
         movingPlatforms: [
             { x: 400, y: 325, minX: 310, maxX: 490, speed: 85, scaleX: 1.0 }
@@ -121,15 +129,18 @@ export const LEVELS = [
     },
     {
         name: 'SECTOR 04: NÚCLEO CENTRAL',
+        entryLine: '¿Por qué el núcleo late al mismo ritmo que mi pecho?',
+        clue: '¿Qué me conectaron aquí dentro? Primero tengo que salir.',
+        exitLine: 'Doctor por altavoz — «¡Activen el núcleo! Que no llegue a la superficie».',
         requiredEnergy: 60,
         playerSpawn: { x: 260, y: 520 },
         goal: { x: 705, y: 102 },
         platforms: [
-            { x: 400, y: 588, scaleX: 6.5 },
+            { x: 400, y: 588, floor: true },
             { x: 140, y: 490, scaleX: 1.2 },
             { x: 380, y: 440, scaleX: 1.45 },
             { x: 640, y: 480, scaleX: 1.25 },
-            { x: 660, y: 345, scaleX: 1.25 },
+            { x: 660, y: 345, scaleX: 1.25, passThrough: true },
             { x: 410, y: 290, scaleX: 1.55 },
             { x: 150, y: 240, scaleX: 1.25 },
             { x: 160, y: 140, scaleX: 1.2 },
@@ -161,7 +172,7 @@ export const LEVELS = [
             { x: 425, y: 257, minX: 365, maxX: 485, speed: 120 }
         ],
         movingPlatforms: [
-            { x: 280, y: 375, axis: 'y', minY: 345, maxY: 405, speed: 65, scaleX: 1.0 }
+            { x: 228, y: 375, axis: 'y', minY: 315, maxY: 405, speed: 65, scaleX: 0.75 }
         ],
         jumpPads: [
             { x: 640, y: 461, boost: -650 }

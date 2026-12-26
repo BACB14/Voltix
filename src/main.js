@@ -3,6 +3,8 @@ import { MenuScene } from './scenes/MenuScene.js';
 import { GameScene } from './scenes/GameScene.js';
 import { BossScene } from './scenes/BossScene.js';
 
+import { IntroScene } from './scenes/IntroScene.js';
+
 const config = {
     type: Phaser.AUTO,
     width: 800,
@@ -19,7 +21,7 @@ const config = {
             debug: false
         }
     },
-    scene: [MenuScene, GameScene, BossScene]
+    scene: [MenuScene, IntroScene, GameScene, BossScene]
 };
 
 new Phaser.Game(config);

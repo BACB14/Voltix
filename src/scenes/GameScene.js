@@ -1,3 +1,6 @@
+import { PlayUI } from '../ui/PlayUI.js';
+import { drawStage, glow, tag } from '../graphics/Stage.js';
+import { effects } from '../ui/preferences.js';
 import Phaser from 'phaser';
 import { Player } from '../entities/Player.js';
 import { Drone } from '../entities/Drone.js';
@@ -18,8 +21,10 @@ export class GameScene extends Phaser.Scene {
         this.levelStartScore = this.totalScore;
         this.lives = data.lives ?? 3;
         this.elapsedTime = data.elapsedTime ?? 0;
+        this.fullCampaign = data.fullCampaign ?? this.levelIndex === 0;
         this.levelScore = 0;
         this.combo = 1;
+        this.comboWindow = 3500;
         this.comboTimer = 0;
         this.gameState = 'playing'; // 'playing' | 'paused' | 'transition' | 'gameover' | 'victory'
         this.drones = [];
@@ -29,28 +34,31 @@ export class GameScene extends Phaser.Scene {
     }
 
     create() {
+        this.time.paused = false;
         generateGameTextures(this);
 
         const level = LEVELS[this.levelIndex];
-        this.cameras.main.setBackgroundColor('#050811');
-        if (this.textures.exists('bg')) {
-            this.add.image(400, 300, 'bg').setDisplaySize(800, 600).setAlpha(0.42);
-        }
-        this._drawCyberGrid();
-        this._spawnAmbientSparks();
+        drawStage(this, this.levelIndex);
+        this.physics.world.setBounds(0, 52, 800, 548);
 
-        // Plataformas sólidas (no se pueden traspasar desde abajo)
+        // Las repisas sobre los impulsores se pueden atravesar al subir.
         this.platforms = this.physics.add.staticGroup();
         level.platforms.forEach(p => {
-            const plat = this.platforms.create(p.x, p.y, 'ground');
-            if (p.scaleX && p.scaleX !== 1) {
-                plat.setScale(p.scaleX, 1).refreshBody();
+            const floor = p.floor;
+            const plat = this.platforms.create(p.x, p.y, floor ? 'floor' : 'ground');
+            if (!floor) plat.setScale(p.scaleX ?? 1, 1).refreshBody();
+            if (p.passThrough) {
+                plat.body.checkCollision.down = false;
+                this.add.triangle(p.x, p.y + 10, 0, 7, 7, 0, 14, 7, 0xdefdff);
             }
         });
 
         // Plataformas móviles
         (level.movingPlatforms || []).forEach(mp => {
-            const plat = this.physics.add.sprite(mp.x, mp.y, 'ground');
+            const rail = this.add.graphics().lineStyle(2, 0xffd164, .6);
+            if (mp.axis === 'y') rail.lineBetween(mp.x, mp.minY, mp.x, mp.maxY);
+            else rail.lineBetween(mp.minX, mp.y, mp.maxX, mp.y);
+            const plat = this.physics.add.sprite(mp.x, mp.y, 'moving');
             if (mp.scaleX && mp.scaleX !== 1) {
                 plat.setScale(mp.scaleX, 1);
             }
@@ -75,8 +83,11 @@ export class GameScene extends Phaser.Scene {
         // Baterías
         this.batteries = this.physics.add.group();
         level.batteries.forEach(b => {
+            const light = glow(this, b.x, b.y - 2, 0xffc329, 57, .43);
             const bat = this.batteries.create(b.x, b.y, 'battery');
+            bat.light = light;
             bat.body.allowGravity = false;
+            if (effects.reduced) return;
             this.tweens.add({
                 targets: bat,
                 y: b.y - 6,
@@ -96,55 +107,24 @@ export class GameScene extends Phaser.Scene {
             spike.body.setSize(20, 16);
             spike.body.setOffset(4, 6);
 
-            let active = true;
-            const delayOffset = (idx % 2) * 900;
-            this.time.delayedCall(delayOffset, () => {
-                this.time.addEvent({
-                    delay: 1800,
-                    loop: true,
-                    callback: () => {
-                        if (this.gameState !== 'playing') return;
-                        active = !active;
-                        spike.body.enable = active;
-                        this.tweens.add({
-                            targets: spike,
-                            alpha: active ? 1 : 0.18,
-                            scaleY: active ? 1 : 0.25,
-                            duration: 180,
-                            ease: 'Sine.easeInOut'
-                        });
-                    }
-                });
-            });
+            spike.phase = (idx % 2) * 900;
         });
 
-        // Meta (Portal) - empieza bloqueado hasta juntar la energía requerida
         this.goalUnlocked = false;
-        this.goal = this.physics.add.staticSprite(level.goal.x, level.goal.y, 'goal');
-        this.goal.setTint(0xff2a55);
-        this.goal.setAlpha(0.5);
-        this.tweens.add({
-            targets: this.goal,
-            scaleX: 1.08,
-            scaleY: 1.08,
-            duration: 700,
-            yoyo: true,
-            repeat: -1,
-            ease: 'Sine.easeInOut'
-        });
-        this.goalLabel = this.add.text(level.goal.x, level.goal.y - 30, 'SIN VOLTAJE', {
-            fontSize: '12px',
-            fontFamily: 'monospace',
-            fontStyle: 'bold',
-            color: '#ff2a55'
-        }).setOrigin(0.5);
+        this.goal = this.physics.add.staticSprite(level.goal.x, level.goal.y, 'locked');
+        this.goalLabel = tag(this, this.goal.x, this.goal.y - 34, level.requiredEnergy + ' V', '#ffdb74');
 
         // Jugador
         this.player = new Player(this, level.playerSpawn.x, level.playerSpawn.y);
 
         // Drones (patrulla horizontal)
         (level.drones || []).forEach(d => {
-            this.drones.push(new Drone(this, d.x, d.y, d.minX, d.maxX, d.speed));
+            const drone = new Drone(this, d.x, d.y, d.minX, d.maxX, d.speed);
+            if (d.dormant) {
+                drone.disableBody(true, false);
+                drone.setAlpha(0.45).setTint(0x8899aa);
+            }
+            this.drones.push(drone);
         });
 
         // Centinelas (patrulla vertical)
@@ -163,7 +143,7 @@ export class GameScene extends Phaser.Scene {
             this.physics.add.collider(this.player, plat);
         });
         this.physics.add.overlap(this.player, this.jumpPads, (p, pad) => this._useJumpPad(pad));
-        this.physics.add.collider(this.player, this.spikes, () => this._handleHazardHit());
+        this.physics.add.overlap(this.player, this.spikes, () => this._handleHazardHit());
         [...this.drones, ...this.sentinels, ...this.hunters].forEach(enemy => {
             this.physics.add.overlap(this.player, enemy, () => this._handleHazardHit());
         });
@@ -175,42 +155,34 @@ export class GameScene extends Phaser.Scene {
         this.cursors = this.input.keyboard.createCursorKeys();
         this.dashKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT);
 
-        this.input.keyboard.on('keydown-P', () => this._togglePause());
-        this.input.keyboard.on('keydown-ESC', () => this._togglePause());
-        this.input.keyboard.on('keydown-M', () => this._toggleMute());
-        this.input.keyboard.on('keydown-R', () => {
-            if (this.gameState === 'playing') {
-                this.scene.restart({
-                    levelIndex: this.levelIndex,
-                    totalScore: this.levelStartScore,
-                    lives: this.lives,
-                    elapsedTime: this.elapsedTime
-                });
-            }
-        });
-
-        // HUD y música de fondo
-        this._createHUD(level);
-        sfx.startMusic();
+        this.ui = new PlayUI(this);
+        if (this.fullCampaign) this.ui.say(level.entryLine);
+        else this.ui.say(`Reúne ${level.requiredEnergy} V para abrir el portal.`, 'Objetivo', 2900);
+        if (!this.levelIndex) {
+            const hint = matchMedia('(any-pointer: coarse)').matches
+                ? 'Toca ↑ dos veces para saltar. Pulsa » para el dash.'
+                : 'Salta dos veces con ↑ o Espacio. Usa Shift para el dash.';
+            this.ui.say(hint, 'Movimiento', 3000);
+        }
     }
 
     update(time, delta) {
         if (this.gameState !== 'playing') return;
-
         const dt = Math.min(delta, 50);
         this.elapsedTime += dt / 1000;
-        this.timerText.setText(`${this.elapsedTime.toFixed(1)}s`);
-
-        if (this.comboTimer > 0) {
-            this.comboTimer = Math.max(0, this.comboTimer - delta);
-            if (this.comboTimer === 0 && this.combo > 1) {
-                this.combo = 1;
-                this.comboText.setText('');
+        this.comboTimer = Math.max(0, this.comboTimer - dt);
+        if (!this.comboTimer) this.combo = 1;
+        this.spikes.getChildren().forEach(spike => {
+            spike.phase = (spike.phase + dt) % 3600;
+            const state = spike.phase < 1800 ? 'spike' : spike.phase < 3150 ? 'safe' : 'warning';
+            if (spike.texture.key !== state) {
+                spike.setTexture(state);
+                spike.body.enable = state === 'spike';
             }
-        }
-
-        this.player.updateControls(this.cursors, this.dashKey, dt);
-        this.drones.forEach(d => d.update());
+        });
+        this.player.updateControls(this.cursors, this.dashKey, dt, this.ui.touch);
+        this.ui.update(dt);
+        this.drones.forEach(d => { if (d.active) d.update(); });
         this.sentinels.forEach(s => s.update());
         this.hunters.forEach(h => h.update(this.player));
         this.movingPlatforms.forEach(plat => {
@@ -223,175 +195,17 @@ export class GameScene extends Phaser.Scene {
                 else plat.setVelocityX(plat.moveSpeed);
             }
         });
-
-        const pct = this.player.getDashCooldownPercent();
-        this.dashBar.width = 110 * (1 - pct);
-        this.dashBar.fillColor = pct > 0 ? 0xff2a55 : 0x00ff99;
-    }
-
-    _drawCyberGrid() {
-        const g = this.add.graphics();
-        // Grilla base
-        g.lineStyle(1, 0x1e293b, 0.32);
-        for (let x = 0; x <= 800; x += 40) {
-            g.lineBetween(x, 0, x, 600);
-        }
-        for (let y = 0; y <= 600; y += 40) {
-            g.lineBetween(0, y, 800, y);
-        }
-
-        // Trazas de circuito de alto voltaje en el fondo
-        g.lineStyle(2, 0x0ea5e9, 0.14);
-        g.lineBetween(80, 120, 280, 120);
-        g.lineBetween(280, 120, 320, 160);
-        g.lineBetween(520, 440, 720, 440);
-        g.lineBetween(520, 440, 480, 400);
-
-        g.fillStyle(0xfacc15, 0.22);
-        for (let x = 80; x < 800; x += 120) {
-            for (let y = 80; y < 600; y += 120) {
-                g.fillCircle(x, y, 2.5);
-            }
-        }
-    }
-
-    _spawnAmbientSparks() {
-        this.add.particles(0, 0, 'particle', {
-            x: { min: 20, max: 780 },
-            y: { min: 60, max: 580 },
-            speedY: { min: -25, max: -8 },
-            scale: { start: 0.35, end: 0 },
-            alpha: { start: 0.35, end: 0 },
-            tint: [0xfacc15, 0x00f0ff],
-            lifespan: 3500,
-            frequency: 320
-        });
-    }
-
-    _createHUD(level) {
-        // Barra superior semitransparente con línea de voltaje
-        this.add.rectangle(400, 26, 800, 52, 0x050811, 0.88).setScrollFactor(0);
-        this.add.rectangle(400, 52, 800, 2, 0x00f0ff, 0.45).setScrollFactor(0);
-
-        this.add.text(16, 10, level.name, {
-            fontSize: '13px',
-            fontFamily: 'monospace',
-            fontStyle: 'bold',
-            color: '#60a5fa'
-        });
-
-        this.scoreText = this.add.text(16, 28, `Voltios: 0 / ${level.requiredEnergy}`, {
-            fontSize: '16px',
-            fontFamily: 'monospace',
-            color: '#facc15'
-        });
-
-        this.comboText = this.add.text(195, 30, '', {
-            fontSize: '13px',
-            fontFamily: 'monospace',
-            fontStyle: 'bold',
-            color: '#00ff99'
-        });
-
-        // Barra de Dash
-        this.add.text(260, 18, 'DASH', {
-            fontSize: '12px',
-            fontFamily: 'monospace',
-            color: '#9ca3af'
-        });
-        this.add.rectangle(305, 25, 110, 10, 0x1f2937).setOrigin(0, 0.5);
-        this.dashBar = this.add.rectangle(305, 25, 110, 10, 0x00ff99).setOrigin(0, 0.5);
-
-        // Vidas, tiempo y sonido
-        this.livesText = this.add.text(460, 18, `VIDAS: ${'♥ '.repeat(this.lives).trim()}`, {
-            fontSize: '15px',
-            fontFamily: 'monospace',
-            color: '#ff2a55'
-        });
-
-        this.timerText = this.add.text(640, 18, `${this.elapsedTime.toFixed(1)}s`, {
-            fontSize: '15px',
-            fontFamily: 'monospace',
-            color: '#e5e7eb'
-        });
-
-        this.muteText = this.add.text(784, 18, sfx.muted ? '🔇[M]' : '🔊[M]', {
-            fontSize: '13px',
-            fontFamily: 'monospace',
-            color: '#9ca3af'
-        }).setOrigin(1, 0).setInteractive({ useHandCursor: true });
-        this.muteText.on('pointerdown', () => this._toggleMute());
-
-        // Controles abajo integrados con el escenario
-        this.add.rectangle(400, 588, 600, 18, 0x0b1222, 0.55).setScrollFactor(0).setDepth(50);
-        this.add.text(400, 588, '← → Mover  |  ↑/ESPACIO Saltar  |  SHIFT Dash  |  P Pausa  |  M Sonido', {
-            fontSize: '11px',
-            fontFamily: 'monospace',
-            color: '#64748b'
-        }).setOrigin(0.5).setAlpha(0.85).setScrollFactor(0).setDepth(51);
-    }
-
-    _createTouchControls() {
-        this.input.addPointer(2); // Multi-touch para moverse y saltar/hacer dash a la vez
-        this.touchState = {
-            left: false,
-            right: false,
-            jumpJustPressed: false,
-            dashJustPressed: false
-        };
-
-        const makeBtn = (x, y, label, color, onDown, onUp) => {
-            const bg = this.add.circle(x, y, 34, color, 0.18)
-                .setStrokeStyle(2, color, 0.65)
-                .setScrollFactor(0)
-                .setDepth(100)
-                .setInteractive();
-
-            this.add.text(x, y, label, {
-                fontSize: '22px',
-                fontFamily: 'monospace',
-                fontStyle: 'bold',
-                color: '#ffffff'
-            }).setOrigin(0.5).setAlpha(0.8).setScrollFactor(0).setDepth(101);
-
-            bg.on('pointerdown', () => {
-                bg.setFillStyle(color, 0.45);
-                onDown();
-            });
-            const release = () => {
-                bg.setFillStyle(color, 0.18);
-                if (onUp) onUp();
-            };
-            bg.on('pointerup', release);
-            bg.on('pointerout', release);
-        };
-
-        // Izquierda / Derecha (abajo a la izquierda)
-        makeBtn(58, 532, '◀', 0x3b82f6,
-            () => { this.touchState.left = true; },
-            () => { this.touchState.left = false; }
-        );
-        makeBtn(138, 532, '▶', 0x3b82f6,
-            () => { this.touchState.right = true; },
-            () => { this.touchState.right = false; }
-        );
-
-        // Dash / Saltar (abajo a la derecha)
-        makeBtn(662, 532, '⚡', 0x00ff99,
-            () => { this.touchState.dashJustPressed = true; }
-        );
-        makeBtn(742, 532, '▲', 0x00f0ff,
-            () => { this.touchState.jumpJustPressed = true; }
-        );
     }
 
     _useJumpPad(pad) {
+        if (this.gameState !== 'playing') return;
         const body = this.player.body;
         if (body.velocity.y < 0 || body.prev.y + body.height > pad.body.top + 4) return;
         this.player.setVelocityY(pad.boost);
         this.player.jumpsRemaining = 1;
         this.player.coyoteTime = 0;
         sfx.jumpPad();
+        if (effects.reduced) return;
 
         const fx = this.add.particles(pad.x, pad.y - 6, 'particle', {
             speedX: { min: -80, max: 80 },
@@ -407,7 +221,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     _collectBattery(bat) {
+        if (this.gameState !== 'playing' || !bat.active) return;
         bat.disableBody(true, true);
+        bat.light.destroy();
+        this.tweens.killTweensOf(bat);
         sfx.collect();
 
         if (this.comboTimer > 0) {
@@ -415,50 +232,47 @@ export class GameScene extends Phaser.Scene {
         } else {
             this.combo = 1;
         }
-        this.comboTimer = 3500;
+        this.comboTimer = this.comboWindow;
 
         this.levelScore += 10;
         this.totalScore += 10 * this.combo;
-
-        if (this.combo > 1) {
-            this.comboText.setText(`x${this.combo}!`);
-            const pop = this.add.text(bat.x, bat.y - 16, `COMBO x${this.combo}!`, {
-                fontSize: '13px',
-                fontFamily: 'monospace',
-                fontStyle: 'bold',
-                color: '#facc15'
-            }).setOrigin(0.5);
-            this.tweens.add({
-                targets: pop,
-                y: pop.y - 24,
-                alpha: 0,
-                duration: 650,
-                onComplete: () => pop.destroy()
-            });
-        } else {
-            this.comboText.setText('');
+        if (!this.goalUnlocked) this.goalLabel.setText((LEVELS[this.levelIndex].requiredEnergy - this.levelScore) + ' V');
+        if (this.levelScore === 10) {
+            if (this.fullCampaign) this.ui.say(LEVELS[this.levelIndex].clue);
+            for (const drone of this.drones) {
+                if (drone.active) continue;
+                drone.setTint(0xffaa33);
+                this.tweens.add({
+                    targets: drone, alpha: 1, duration: 180, yoyo: true, repeat: 2,
+                    onComplete: () => {
+                        drone.enableBody(false, 0, 0, true, true);
+                        drone.clearTint().setAlpha(1).setVelocityX(drone.speed);
+                    }
+                });
+            }
         }
+
+        const pop = tag(this, bat.x, bat.y - 12,
+            this.combo > 1 ? `COMBO ×${this.combo}!` : '+10 V', '#ffe157').setDepth(6);
+        this.tweens.add({
+            targets: pop, y: Math.max(63, pop.y - (effects.reduced ? 0 : 24)),
+            alpha: 0, duration: 720, onComplete: () => pop.destroy()
+        });
 
         const level = LEVELS[this.levelIndex];
-        this.scoreText.setText(`Voltios: ${this.levelScore} / ${level.requiredEnergy}`);
         if (this.levelScore >= level.requiredEnergy && !this.goalUnlocked) {
             this.goalUnlocked = true;
-            this.scoreText.setColor('#00ff99');
-            this.goal.clearTint();
-            this.goal.setAlpha(1);
-            this.goalLabel.setText('PORTAL ACTIVO').setColor('#00ff99');
-
-            const unlockFx = this.add.particles(this.goal.x, this.goal.y, 'particle', {
-                speed: { min: 50, max: 140 },
-                scale: { start: 1, end: 0 },
-                tint: 0x00ff99,
-                lifespan: 400,
-                quantity: 14,
-                emitting: false
-            });
-            unlockFx.explode(14);
-            this.time.delayedCall(450, () => unlockFx.destroy());
+            this.goal.setTexture('goal');
+            glow(this, this.goal.x, this.goal.y, 0x29ffac, 106);
+            this.goalLabel.setText('SALIDA').setColor('#75ffbc');
+            if (!effects.reduced) {
+                this.add.particles(this.goal.x, this.goal.y, 'particle', {
+                    x: { min: -17, max: 17 }, y: 22, speedY: -65, lifespan: 800,
+                    scale: { start: .65, end: 0 }, tint: 0x54ffb2, frequency: 85
+                });
+            }
         }
+        if (effects.reduced) return;
 
         const particles = this.add.particles(bat.x, bat.y, 'particle', {
             speed: { min: 40, max: 120 },
@@ -477,196 +291,22 @@ export class GameScene extends Phaser.Scene {
 
         this.combo = 1;
         this.comboTimer = 0;
-        this.comboText.setText('');
-
         sfx.hit();
-        this.cameras.main.shake(180, 0.012);
-        this.cameras.main.flash(180, 255, 42, 85, false);
+        if (!effects.reduced) this.cameras.main.shake(135, 0.006);
         this.lives--;
-        this.livesText.setText(`VIDAS: ${'♥ '.repeat(Math.max(0, this.lives)).trim()}`);
-
         if (this.lives <= 0) {
-            this._showGameOver();
+            this.ui.gameOver();
             return;
         }
 
-        const level = LEVELS[this.levelIndex];
-        this.player.setPosition(level.playerSpawn.x, level.playerSpawn.y);
-        this.player.setVelocity(0, 0);
+        const spawn = LEVELS[this.levelIndex].playerSpawn;
+        this.player.body.reset(spawn.x, spawn.y);
         this.player.triggerInvulnerability(1200);
     }
 
     _reachGoal(level) {
         if (this.gameState !== 'playing') return;
-
-        if (this.levelScore < level.requiredEnergy) {
-            if (!this._warnActive) {
-                this._warnActive = true;
-                const warn = this.add.text(this.player.x, this.player.y - 40,
-                    `Faltan ${level.requiredEnergy - this.levelScore} de energía`, {
-                        fontSize: '14px',
-                        fontFamily: 'monospace',
-                        color: '#ff2a55',
-                        backgroundColor: '#090d1a'
-                    }).setOrigin(0.5);
-                this.time.delayedCall(1000, () => {
-                    warn.destroy();
-                    this._warnActive = false;
-                });
-            }
-            return;
-        }
-
-        this.gameState = 'transition';
-        this.physics.pause();
-        sfx.levelUp();
-
-        const nextIndex = this.levelIndex + 1;
-        if (nextIndex < LEVELS.length) {
-            this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7);
-            this.add.text(400, 280, `${level.name} COMPLETADO`, {
-                fontSize: '28px',
-                fontFamily: 'monospace',
-                fontStyle: 'bold',
-                color: '#00ff99'
-            }).setOrigin(0.5);
-            this.add.text(400, 325, 'Cargando siguiente sector...', {
-                fontSize: '16px',
-                fontFamily: 'monospace',
-                color: '#93c5fd'
-            }).setOrigin(0.5);
-
-            this.time.delayedCall(1400, () => {
-                this.scene.restart({
-                    levelIndex: nextIndex,
-                    totalScore: this.totalScore,
-                    lives: this.lives,
-                    elapsedTime: this.elapsedTime
-                });
-            });
-        } else {
-            this.scene.start('BossScene', {
-                totalScore: this.totalScore,
-                lives: this.lives,
-                elapsedTime: this.elapsedTime
-            });
-        }
-    }
-
-    _togglePause() {
-        if (this.gameState === 'playing') {
-            this.gameState = 'paused';
-            this.physics.pause();
-            this.pauseOverlay = this.add.container(0, 0, [
-                this.add.rectangle(400, 300, 800, 600, 0x000000, 0.72),
-                this.add.text(400, 260, 'PAUSA', {
-                    fontSize: '42px',
-                    fontFamily: 'monospace',
-                    fontStyle: 'bold',
-                    color: '#00f0ff'
-                }).setOrigin(0.5),
-                this.add.text(400, 325, 'P / ESC: Continuar   |   Q: Menú principal', {
-                    fontSize: '16px',
-                    fontFamily: 'monospace',
-                    color: '#e5e7eb'
-                }).setOrigin(0.5)
-            ]);
-            this._menuKey = this.input.keyboard.once('keydown-Q', () => {
-                this.scene.start('MenuScene');
-            });
-        } else if (this.gameState === 'paused') {
-            this.gameState = 'playing';
-            this.physics.resume();
-            if (this.pauseOverlay) {
-                this.pauseOverlay.destroy();
-                this.pauseOverlay = null;
-            }
-            if (this._menuKey) {
-                this.input.keyboard.off('keydown-Q');
-            }
-        }
-    }
-
-    _toggleMute() {
-        const muted = sfx.toggleMute();
-        this.muteText.setText(muted ? '🔇[M]' : '🔊[M]');
-    }
-
-    _showGameOver() {
-        this.gameState = 'gameover';
-        this.physics.pause();
-        sfx.stopMusic();
-        sfx.gameOver();
-
-        this.add.rectangle(400, 300, 800, 600, 0x000000, 0.82);
-        this.add.text(400, 240, 'CORTOCIRCUITO', {
-            fontSize: '44px',
-            fontFamily: 'monospace',
-            fontStyle: 'bold',
-            color: '#ff2a55'
-        }).setOrigin(0.5);
-
-        this.add.text(400, 300, `Voltios totales: ${this.totalScore}  |  Tiempo: ${this.elapsedTime.toFixed(1)}s`, {
-            fontSize: '18px',
-            fontFamily: 'monospace',
-            color: '#e5e7eb'
-        }).setOrigin(0.5);
-
-        this.add.text(400, 360, 'Presiona R para reintentar  |  Q para menú', {
-            fontSize: '16px',
-            fontFamily: 'monospace',
-            color: '#9ca3af'
-        }).setOrigin(0.5);
-
-        this.input.keyboard.once('keydown-R', () => {
-            this.scene.restart({ levelIndex: 0, totalScore: 0, lives: 3, elapsedTime: 0 });
-        });
-        this.input.keyboard.once('keydown-Q', () => {
-            this.scene.start('MenuScene');
-        });
-    }
-
-    _showVictory() {
-        this.gameState = 'victory';
-        sfx.stopMusic();
-
-        // Guardar récords
-        const prevScore = Number(localStorage.getItem('sistema_escapado_best_score') || 0);
-        if (this.totalScore > prevScore) {
-            localStorage.setItem('sistema_escapado_best_score', String(this.totalScore));
-        }
-        const prevTime = localStorage.getItem('sistema_escapado_best_time');
-        if (!prevTime || this.elapsedTime < Number(prevTime)) {
-            localStorage.setItem('sistema_escapado_best_time', this.elapsedTime.toFixed(1));
-        }
-
-        this.add.rectangle(400, 300, 800, 600, 0x000000, 0.82);
-        this.add.text(400, 220, '⚡ ¡VOLTIX ESCAPÓ! ⚡', {
-            fontSize: '40px',
-            fontFamily: 'monospace',
-            fontStyle: 'bold',
-            color: '#facc15'
-        }).setOrigin(0.5);
-
-        this.add.text(400, 290, `Voltios finales: ${this.totalScore}\nTiempo total: ${this.elapsedTime.toFixed(1)}s`, {
-            fontSize: '20px',
-            fontFamily: 'monospace',
-            color: '#e5e7eb',
-            align: 'center',
-            lineSpacing: 8
-        }).setOrigin(0.5);
-
-        this.add.text(400, 375, 'Presiona R para jugar de nuevo  |  Q para menú', {
-            fontSize: '16px',
-            fontFamily: 'monospace',
-            color: '#93c5fd'
-        }).setOrigin(0.5);
-
-        this.input.keyboard.once('keydown-R', () => {
-            this.scene.restart({ levelIndex: 0, totalScore: 0, lives: 3, elapsedTime: 0 });
-        });
-        this.input.keyboard.once('keydown-Q', () => {
-            this.scene.start('MenuScene');
-        });
+        if (this.goalUnlocked) this.ui.complete();
+        else if (!this.goalLabel.text.startsWith('FALTAN')) this.goalLabel.setText(`FALTAN ${level.requiredEnergy - this.levelScore} V`);
     }
 }

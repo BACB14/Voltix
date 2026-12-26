@@ -25,6 +25,9 @@ export class Hunter extends Phaser.Physics.Arcade.Sprite {
         const dist = player ? Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y) : 999;
         const speed = dist < 170 ? this.chaseSpeed : this.baseSpeed;
 
+        if (dist < 170) this.setTint(0xff704d);
+        else this.clearTint();
+
         if (dist < 170 && player) {
             const dir = player.x < this.x ? -1 : 1;
             const nextX = this.x + dir * 2;

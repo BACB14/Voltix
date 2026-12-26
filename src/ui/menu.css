@@ -1,0 +1,194 @@
+@font-face {
+    font-family: Voltix;
+    src: url('/assets/fonts/Lato-BlackItalic.ttf') format('truetype');
+    font-weight: 900;
+    font-style: italic;
+    font-display: swap;
+}
+:root {
+    --yellow: #ffdb38;
+    --cyan: #60efff;
+    --paper: #f3fbff;
+    --ink: #04111e;
+    --display: italic 900 1em Voltix, Arial, sans-serif;
+}
+body { position: fixed; inset: 0; font-family: Arial, sans-serif; color: var(--paper); }
+button {
+    color: inherit;
+    font: inherit;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+button:disabled { cursor: default; }
+svg { width: 1.2em; height: 1.2em; flex-shrink: 0; }
+kbd {
+    border: 1px solid currentColor;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: .22em .52em;
+    font: bold .63em monospace;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+.title-screen {
+    --unit: min(1vw, 1.65vh);
+    position: fixed;
+    inset: 0;
+    background: #020a12 url('/assets/cover.webp') 50% 40%/cover no-repeat;
+    font-size: var(--unit);
+    overflow: hidden;
+    isolation: isolate;
+}
+.title-screen::before, .rain {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+}
+.title-screen::before {
+    background: linear-gradient(90deg, #010911b8, #04172430 40%, transparent 58%),
+                linear-gradient(transparent 80%, #010912b3);
+}
+.rain {
+    inset: -60% -10%;
+    transform: skewX(-18deg);
+    opacity: .24;
+    background: repeating-linear-gradient(to right, transparent 0 68px, #8fe8ff 69px, transparent 70px 169px);
+    mask-image: repeating-linear-gradient(0deg, transparent 0 126px, #000 150px, transparent 151px 339px);
+    animation: shower 2.4s linear infinite;
+}
+@keyframes shower {
+    to { transform: skewX(-18deg) translateY(339px); }
+}
+.reduced .rain { display: none; }
+.title-screen main {
+    position: absolute;
+    left: 7%;
+    top: 46%;
+    transform: translateY(-50%);
+    width: 36em;
+}
+.title-screen h1 { font-size: 1em; }
+.title-screen h1 img { width: 106%; margin-left: -5%; display: block; filter: drop-shadow(0 .35em .6em #00101b); }
+.subtitle {
+    display: flex;
+    align-items: center;
+    gap: .8em;
+    color: var(--yellow);
+    font: var(--display);
+    font-size: 1.3em;
+    letter-spacing: .29em;
+    text-transform: uppercase;
+}
+.subtitle::before, .subtitle::after {
+    content: '';
+    height: 2px;
+    background: currentColor;
+    flex: 1;
+    transform: skewX(-45deg);
+}
+.title-screen nav {
+    margin-top: 4em;
+    display: grid;
+    gap: .8em;
+    width: 87%;
+}
+.action, .return {
+    padding: 0 1.15em;
+    display: flex;
+    align-items: center;
+    gap: .9em;
+    font: var(--display);
+    text-transform: uppercase;
+    font-size: 1.52em;
+    letter-spacing: .035em;
+    height: 3.04em;
+    text-align: left;
+    position: relative;
+    isolation: isolate;
+}
+.action::before {
+    position: absolute;
+    inset: 0;
+    content: '';
+    z-index: -1;
+    background: linear-gradient(100deg, #11384bf2, #091e30e6);
+    border-left: .2em solid #44bad4;
+    box-shadow: inset 0 0 0 1px #8beeff40;
+    clip-path: polygon(0 0,100% 0,100% 71%,95% 100%,0 100%);
+}
+.action svg { color: var(--cyan); }
+.action kbd { margin-left: auto; }
+.primary { color: #061521; }
+.primary svg { color: inherit; }
+.primary::before {
+    background: linear-gradient(105deg, #fff17d, var(--yellow) 60%, #ffb926);
+    border-left-color: white;
+}
+.action:focus-visible, .action:hover { transform: translateX(.35em); }
+.action:focus-visible::before, .action:hover::before { border-left-color: white; filter: brightness(1.11); }
+.action:focus-visible { outline: none; }
+.sound-control {
+    position: absolute;
+    top: 4%;
+    right: 3.2%;
+    display: grid;
+    place-items: center;
+    width: 2.6em;
+    height: 2.6em;
+    font-size: max(16px,1.4em);
+    background: #041423dc;
+    border: 1px solid #8ceeff7a;
+    border-radius: 50%;
+}
+.sound-control:hover, .return:hover, .volume button:hover, .effects:hover { color: var(--cyan); }
+.records {
+    position: absolute;
+    bottom: 6%;
+    left: 7%;
+    display: flex;
+    gap: 3.2em;
+    font: bold 1em monospace;
+    letter-spacing: .12em;
+    color: #abcdde;
+    text-transform: uppercase;
+}
+.records div { display: flex; align-items: center; gap: 1em; }
+.records svg { color: var(--yellow); width: 2.2em; height: 2.2em; }
+.records div + div svg { color: var(--cyan); }
+.records b { display: block; font: var(--display); font-size: 1.6em; color: white; margin-top: .18em; }
+.subpage .subtitle, .subpage .records { display: none; }
+.subpage main { top: 50%; }
+.subpage h1 { width: 54%; }
+.subpage nav { margin-top: 2em; gap: .65em; width: 100%; }
+.subpage h2 { font: var(--display); font-size: 2.45em; text-transform: uppercase; margin-bottom: .4em; }
+.subpage p { font-size: 1.25em; color: #c6e8f6; }
+.sector { height: 2.65em; }
+.sector span { color: var(--yellow); width: 1.5em; }
+.sector > svg { margin-left: auto; width: .8em; }
+.return { padding: 0; font-size: 1.2em; width: fit-content; color: var(--yellow); }
+.subpage dl, .volume, .effects { background: #061b2eee; padding: .65em 1em; font-size: 1.42em; }
+.subpage dl div, .volume, .effects { display: flex; justify-content: space-between; align-items: center; }
+.subpage dl div { padding: .55em 0; }
+.subpage dd, .effects span, .volume output { font-weight: bold; color: var(--cyan); }
+.volume button { font-size: 1.35em; width: 1.65em; background: #294961; }
+.volume button:first-child { margin-left: auto; }
+.volume output { text-align: center; width: 4.2em; }
+@media (max-aspect-ratio: 3/2) {
+    .title-screen { --unit: min(1.22vw, 1.6vh); background-position: 56% center; }
+    .title-screen main, .records { left: 5%; }
+    .title-screen::before { background: linear-gradient(90deg,#020b15f2,#020b15a8 40%, transparent 76%); }
+}
+@media (max-aspect-ratio: 1/1) {
+    .title-screen { --unit: min(2.1vw,1.28vh); background-size: auto 68%; background-position: 86% top; }
+    .title-screen::before { background: linear-gradient(transparent 15%, #020a12 67%); }
+    .title-screen main { top: 61%; left: 50%; transform: translate(-50%, -50%); }
+    .title-screen nav { width: 100%; }
+    .title-screen.subpage main { top: 54%; }
+    .subpage::before { background: #010910ba; }
+    .records { left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 1.25em; }
+}
